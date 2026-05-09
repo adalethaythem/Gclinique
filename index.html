@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PowerVision — Analytics Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0d14;
+      --surface:   #111520;
+      --border:    rgba(255,255,255,0.07);
+      --accent:    #00e5c3;
+      --accent2:   #5b6af5;
+      --text:      #e8eaf0;
+      --muted:     #6b7280;
+      --danger:    #ff4d6d;
+      --card:      rgba(255,255,255,0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── NOISE OVERLAY ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0; opacity: .6;
+    }
+
+    /* ─── SCREENS ─── */
+    .screen { display: none; position: relative; z-index: 1; }
+    .screen.active { display: flex; }
+
+    /* ══════════════════════════════
+       LOGIN PAGE
+    ══════════════════════════════ */
+    #login-screen {
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    /* animated gradient blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: .18;
+      animation: drift 12s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    .blob-1 { width: 500px; height: 500px; background: var(--accent2); top: -150px; left: -100px; animation-delay: 0s; }
+    .blob-2 { width: 400px; height: 400px; background: var(--accent);  bottom: -100px; right: -80px;  animation-delay: -4s; }
+    .blob-3 { width: 300px; height: 300px; background: #e040fb;        top: 40%;      left: 55%;     animation-delay: -8s; }
+
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(30px, -40px) scale(1.08); }
+    }
+
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 3rem 3.5rem;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 32px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.03);
+      backdrop-filter: blur(12px);
+      animation: slideUp .7s cubic-bezier(.22,1,.36,1) both;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(32px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: .75rem;
+      margin-bottom: 2.5rem;
+    }
+    .brand-icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-icon svg { width: 22px; height: 22px; fill: white; }
+    .brand-name {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.4rem;
+      letter-spacing: -.02em;
+    }
+    .brand-name span { color: var(--accent); }
+
+    .login-heading {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: .5rem;
+      line-height: 1.2;
+    }
+    .login-sub { color: var(--muted); font-size: .9rem; margin-bottom: 2rem; }
+
+    .field { margin-bottom: 1.25rem; }
+    .field label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: .5rem;
+    }
+    .field input {
+      width: 100%;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .75rem 1rem;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .95rem;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field input:focus {
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(91,106,245,.15);
+    }
+    .field input::placeholder { color: var(--muted); }
+
+    .error-msg {
+      display: none;
+      color: var(--danger);
+      font-size: .82rem;
+      margin-top: .4rem;
+    }
+    .error-msg.show { display: block; }
+
+    .btn-login {
+      width: 100%; padding: .85rem;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border: none; border-radius: 10px;
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: .03em;
+      transition: opacity .2s, transform .15s;
+      margin-top: .5rem;
+    }
+    .btn-login:hover  { opacity: .9; transform: translateY(-1px); }
+    .btn-login:active { transform: translateY(0); }
+
+    .demo-hint {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    .demo-hint strong { color: var(--accent); cursor: pointer; }
+
+    /* ══════════════════════════════
+       DASHBOARD PAGE
+    ══════════════════════════════ */
+    #dashboard-screen {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* TOP NAV */
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,13,20,.8);
+      backdrop-filter: blur(16px);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .nav-left { display: flex; align-items: center; gap: 1rem; }
+    .nav-badge {
+      background: rgba(0,229,195,.12);
+      color: var(--accent);
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .25rem .6rem;
+      border-radius: 6px;
+      border: 1px solid rgba(0,229,195,.25);
+    }
+    .nav-right { display: flex; align-items: center; gap: 1rem; }
+    .avatar {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .btn-logout {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .4rem .9rem;
+      color: var(--muted);
+      font-size: .82rem;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all .2s;
+    }
+    .btn-logout:hover { color: var(--text); border-color: rgba(255,255,255,.15); }
+
+    /* MAIN */
+    .main { padding: 2rem; flex: 1; }
+
+    .page-header {
+      margin-bottom: 2rem;
+      animation: fadeIn .5s ease both;
+    }
+    .page-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -.03em;
+      margin-bottom: .3rem;
+    }
+    .page-title span { color: var(--accent); }
+    .page-sub { color: var(--muted); font-size: .9rem; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* KPI CARDS */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+      animation: fadeIn .55s .1s ease both;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s, border-color .2s;
+    }
+    .kpi-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.14); }
+    .kpi-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .kpi-card:hover::before { opacity: 1; }
+    .kpi-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .6rem; }
+    .kpi-value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; line-height: 1; }
+    .kpi-delta { font-size: .8rem; margin-top: .4rem; }
+    .kpi-delta.up   { color: var(--accent); }
+    .kpi-delta.down { color: var(--danger); }
+
+    /* EMBED SECTION */
+    .embed-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      animation: fadeIn .6s .2s ease both;
+    }
+
+    .embed-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 1.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .embed-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .embed-actions { display: flex; gap: .5rem; }
+    .chip {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .35rem .75rem;
+      font-size: .78rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .chip:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
+    .chip.active { background: rgba(91,106,245,.15); border-color: rgba(91,106,245,.4); color: var(--accent2); }
+
+    .embed-wrapper {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%; /* 16:9 */
+      background: #080b12;
+    }
+    .embed-wrapper iframe {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      border: none;
+    }
+
+    /* placeholder when no embed URL */
+    .embed-placeholder {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1rem; color: var(--muted);
+    }
+    .embed-placeholder svg { width: 48px; height: 48px; opacity: .4; }
+    .embed-placeholder p { font-size: .9rem; text-align: center; max-width: 300px; line-height: 1.6; }
+    .embed-placeholder .embed-url-form {
+      display: flex; gap: .5rem; margin-top: .5rem;
+    }
+    .embed-url-input {
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .55rem 1rem;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .85rem;
+      width: 320px; outline: none;
+      transition: border-color .2s;
+    }
+    .embed-url-input:focus { border-color: var(--accent2); }
+    .btn-embed {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border: none; border-radius: 8px;
+      padding: .55rem 1.1rem;
+      color: white; font-weight: 600; font-size: .85rem;
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      transition: opacity .2s;
+    }
+    .btn-embed:hover { opacity: .9; }
+
+    /* FOOTER */
+    .footer {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      font-size: .78rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ══ BLOBS ══ -->
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- ══════════════════════════
+     LOGIN SCREEN
+══════════════════════════ -->
+<div id="login-screen" class="screen active">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v4H3V3zm0 6h8v12H3V9zm10 0h8v5h-8V9zm0 7h8v5h-8v-5z"/></svg>
+      </div>
+      <div class="brand-name">Power<span>Vision</span></div>
+    </div>
+
+    <h1 class="login-heading">Bienvenue 👋</h1>
+    <p class="login-sub">Connectez-vous pour accéder au dashboard analytique.</p>
+
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="email" placeholder="vous@exemple.com" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label>Mot de passe</label>
+      <input type="password" id="password" placeholder="••••••••" />
+      <div class="error-msg" id="error-msg">Email ou mot de passe incorrect.</div>
+    </div>
+
+    <button class="btn-login" onclick="handleLogin()">Se connecter →</button>
+
+    <p class="demo-hint">
+      Démo rapide :
+      <strong onclick="fillDemo()">admin@demo.com</strong> /
+      <strong onclick="fillDemo()">demo1234</strong>
+    </p>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+     DASHBOARD SCREEN
+══════════════════════════ -->
+<div id="dashboard-screen" class="screen">
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="nav-left">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24"><path d="M3 3h18v4H3V3zm0 6h8v12H3V9zm10 0h8v5h-8V9zm0 7h8v5h-8v-5z"/></svg>
+        </div>
+        <div class="brand-name">Power<span>Vision</span></div>
+      </div>
+      <span class="nav-badge">Live</span>
+    </div>
+    <div class="nav-right">
+      <div class="avatar" id="user-avatar">A</div>
+      <button class="btn-logout" onclick="handleLogout()">Déconnexion</button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <!-- Header -->
+    <div class="page-header">
+      <h1 class="page-title">Tableau de bord <span>Power BI</span></h1>
+      <p class="page-sub" id="welcome-text">Bonjour ! Voici votre rapport analytique.</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Chiffre d'affaires</div>
+        <div class="kpi-value">1.2M</div>
+        <div class="kpi-delta up">▲ +14.3% vs mois dernier</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Utilisateurs actifs</div>
+        <div class="kpi-value">8 432</div>
+        <div class="kpi-delta up">▲ +6.1%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Taux de conversion</div>
+        <div class="kpi-value">3.8%</div>
+        <div class="kpi-delta down">▼ -0.4%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">NPS Score</div>
+        <div class="kpi-value">72</div>
+        <div class="kpi-delta up">▲ +5 pts</div>
+      </div>
+    </div>
+
+    <!-- Power BI Embed -->
+    <div class="embed-section">
+      <div class="embed-header">
+        <div class="embed-title">📊 Rapport Power BI</div>
+        <div class="embed-actions">
+          <span class="chip active">Rapport</span>
+          <span class="chip">Q2 2025</span>
+          <span class="chip" onclick="openFullscreen()">⛶ Plein écran</span>
+        </div>
+      </div>
+      <div class="embed-wrapper">
+        <!-- PLACEHOLDER — remplace src par ton lien Power BI -->
+        <div class="embed-placeholder" id="embed-placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="3" y="3" width="18" height="4" rx="1"/>
+            <rect x="3" y="9" width="8" height="12" rx="1"/>
+            <rect x="13" y="9" width="8" height="5" rx="1"/>
+            <rect x="13" y="16" width="8" height="5" rx="1"/>
+          </svg>
+          <p>Collez ici le lien d'intégration de votre rapport Power BI (embed URL)</p>
+          <div class="embed-url-form">
+            <input class="embed-url-input" id="embed-url" placeholder="https://app.powerbi.com/reportEmbed?..." />
+            <button class="btn-embed" onclick="loadEmbed()">Charger</button>
+          </div>
+        </div>
+        <iframe id="powerbi-frame" style="display:none"
+          allowfullscreen
+          title="Rapport Power BI">
+        </iframe>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    © 2025 PowerVision — Powered by Microsoft Power BI &amp; Vercel
+  </div>
+</div>
+
+<script>
+  /* ─── Credentials (à changer pour production) ─── */
+  const USERS = [
+    { email: 'admin@demo.com', password: 'demo1234', name: 'Admin' },
+    { email: 'user@demo.com',  password: 'user1234',  name: 'Utilisateur' },
+  ];
+
+  function handleLogin() {
+    const email    = document.getElementById('email').value.trim().toLowerCase();
+    const password = document.getElementById('password').value;
+    const errEl    = document.getElementById('error-msg');
+
+    const match = USERS.find(u => u.email === email && u.password === password);
+    if (!match) {
+      errEl.classList.add('show');
+      document.getElementById('password').style.borderColor = 'var(--danger)';
+      return;
+    }
+    errEl.classList.remove('show');
+
+    // Store session
+    sessionStorage.setItem('pv_user', JSON.stringify(match));
+
+    // Switch screens
+    document.getElementById('login-screen').classList.remove('active');
+    document.getElementById('dashboard-screen').classList.add('active');
+
+    // Personalize
+    document.getElementById('user-avatar').textContent = match.name[0].toUpperCase();
+    document.getElementById('welcome-text').textContent =
+      `Bonjour, ${match.name} ! Voici votre rapport analytique.`;
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem('pv_user');
+    document.getElementById('dashboard-screen').classList.remove('active');
+    document.getElementById('login-screen').classList.add('active');
+    document.getElementById('email').value = '';
+    document.getElementById('password').value = '';
+  }
+
+  function fillDemo() {
+    document.getElementById('email').value    = 'admin@demo.com';
+    document.getElementById('password').value = 'demo1234';
+  }
+
+  function loadEmbed() {
+    const url = document.getElementById('embed-url').value.trim();
+    if (!url) return;
+    const frame = document.getElementById('powerbi-frame');
+    frame.src = url;
+    frame.style.display = 'block';
+    document.getElementById('embed-placeholder').style.display = 'none';
+  }
+
+  function openFullscreen() {
+    const frame = document.getElementById('powerbi-frame');
+    if (frame && frame.requestFullscreen) frame.requestFullscreen();
+  }
+
+  // Auto-restore session
+  window.addEventListener('load', () => {
+    const user = sessionStorage.getItem('pv_user');
+    if (user) {
+      const u = JSON.parse(user);
+      document.getElementById('login-screen').classList.remove('active');
+      document.getElementById('dashboard-screen').classList.add('active');
+      document.getElementById('user-avatar').textContent = u.name[0];
+      document.getElementById('welcome-text').textContent =
+        `Bonjour, ${u.name} ! Voici votre rapport analytique.`;
+    }
+  });
+
+  // Enter key on password
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.getElementById('login-screen').classList.contains('active'))
+      handleLogin();
+  });
+</script>
+</body>
+</html>
